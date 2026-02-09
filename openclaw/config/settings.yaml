@@ -1,0 +1,92 @@
+# TradeClaw OpenClaw Configuration
+# This file configures the AI agent framework for trading
+#
+# OpenClaw Setup:
+#   1. Install: https://docs.openclaw.ai/start/getting-started
+#   2. Run: openclaw onboard --install-daemon
+#   3. Start gateway: openclaw gateway  (default port 18789)
+#   4. Get Anthropic key: https://console.anthropic.com/
+#   5. Verify: openclaw models status
+
+version: "1.0"
+name: tradeclaw
+
+# OpenClaw gateway configuration
+openclaw:
+  gateway_url: "${OPENCLAW_GATEWAY_URL:http://localhost:18789}"
+  anthropic_api_key: "${ANTHROPIC_API_KEY:}"
+  model: "${OPENCLAW_MODEL:claude-sonnet-4-20250514}"
+  # Max tokens per agent request
+  max_tokens: 4096
+  # Timeout for gateway requests (seconds)
+  request_timeout: 30
+
+# Global settings
+global:
+  trade_mode: "${TRADE_MODE:simulation}"
+  log_level: info
+  max_retries: 3
+  retry_delay_ms: 1000
+
+# Chain configurations
+chains:
+  solana:
+    rpc_url: "${SOLANA_RPC_URL:https://api.devnet.solana.com}"
+    mainnet_rpc_url: "${SOLANA_MAINNET_RPC_URL:https://api.mainnet-beta.solana.com}"
+    explorer: "https://solscan.io"
+    dex: jupiter
+    native_token: SOL
+    usdc_mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"  # Mainnet USDC
+    devnet_usdc_mint: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+
+  ethereum:
+    rpc_url: "${ETHEREUM_RPC_URL:https://eth-sepolia.g.alchemy.com/v2/demo}"
+    mainnet_rpc_url: "${ETHEREUM_MAINNET_RPC_URL}"
+    explorer: "https://etherscan.io"
+    dex: uniswap_v3
+    native_token: ETH
+    usdc_address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"  # Mainnet USDC
+    weth_address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
+
+# Safety limits
+safety:
+  max_trade_size_usd: ${MAX_TRADE_SIZE_USD:50}
+  max_daily_trades: ${MAX_DAILY_TRADES:10}
+  max_slippage_bps: ${MAX_SLIPPAGE_BPS:100}
+  require_confirmation: ${REQUIRE_CONFIRMATION:true}
+  cool_down_seconds: 60
+  circuit_breaker:
+    max_consecutive_losses: 3
+    max_daily_loss_pct: 5
+
+# API configurations
+apis:
+  coingecko:
+    base_url: "https://api.coingecko.com/api/v3"
+    api_key: "${COINGECKO_API_KEY:}"
+    rate_limit_per_min: 30
+
+  helius:
+    base_url: "https://api.helius.xyz/v0"
+    api_key: "${HELIUS_API_KEY:}"
+
+  alchemy:
+    api_key: "${ALCHEMY_API_KEY:}"
+
+# Notification settings
+notifications:
+  slack:
+    webhook_url: "${SLACK_WEBHOOK_URL:}"
+    enabled: false
+  email:
+    smtp_host: "${SMTP_HOST:}"
+    smtp_port: ${SMTP_PORT:587}
+    smtp_user: "${SMTP_USER:}"
+    smtp_pass: "${SMTP_PASS:}"
+    enabled: false
+
+# Dashboard integration
+dashboard:
+  api_url: "${DASHBOARD_API_URL:http://localhost:4000/api}"
+  webhook_secret: "${WEBHOOK_SECRET:}"
+  sync_interval_seconds: 30

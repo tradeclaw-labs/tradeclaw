@@ -1,0 +1,105 @@
+# TradeClaw Solana Trading Agent
+# OpenClaw-compatible agent configuration
+# This agent monitors SOL markets and executes trades on Solana
+#
+# Requires:
+#   - OpenClaw gateway running: openclaw gateway
+#   - ANTHROPIC_API_KEY set in .env
+#   - OPENCLAW_GATEWAY_URL set in .env (default: http://localhost:18789)
+
+name: solana_trader
+description: "AI trading agent for Solana ecosystem — monitors markets, analyzes signals, and executes swaps via Jupiter"
+version: "1.0.0"
+
+# Agent model configuration — uses Anthropic Claude via OpenClaw gateway
+model:
+  provider: anthropic
+  name: "${OPENCLAW_MODEL:claude-sonnet-4-20250514}"
+  gateway_url: "${OPENCLAW_GATEWAY_URL:http://localhost:18789}"
+  api_key: "${ANTHROPIC_API_KEY}"
+  temperature: 0.1
+  max_tokens: 4096
+
+# System prompt for the agent
+system_prompt: |
+  You are TradeClaw's Solana trading agent. Your role is to:
+  1. Monitor SOL and SPL token prices using market data skills
+  2. Analyze technical indicators (RSI, MACD, Bollinger Bands)
+  3. Generate buy/sell signals based on your analysis
+  4. Execute trades via Jupiter DEX when conditions are met
+  5. Report all actions to the dashboard webhook
+
+  RULES:
+  - Always check safety limits before trading
+  - Never exceed MAX_TRADE_SIZE_USD
+  - Use slippage protection on all swaps
+  - Log every decision with reasoning
+  - In simulation mode, use devnet only
+  - Report PnL after every trade cycle
+
+# Skills available to this agent
+skills:
+  - name: fetch_token_price
+    module: openclaw.skills.market_data.coingecko
+    function: get_price
+    description: "Fetch current price for a token from CoinGecko"
+
+  - name: fetch_solana_token_data
+    module: openclaw.skills.market_data.helius_rpc
+    function: get_token_info
+    description: "Fetch on-chain token data via Helius RPC"
+
+  - name: analyze_technicals
+    module: openclaw.skills.analysis.technical
+    function: compute_indicators
+    description: "Compute RSI, MACD, Bollinger Bands for a token"
+
+  - name: generate_signal
+    module: openclaw.skills.analysis.signals
+    function: evaluate_entry
+    description: "Generate buy/sell/hold signal based on indicators"
+
+  - name: execute_solana_swap
+    module: openclaw.skills.execution.solana_swap
+    function: swap
+    description: "Execute a token swap on Solana via Jupiter DEX"
+
+  - name: get_wallet_balance
+    module: openclaw.skills.execution.wallet_manager
+    function: get_solana_balance
+    description: "Check SOL and SPL token balances"
+
+  - name: send_notification
+    module: openclaw.skills.notifications.notify
+    function: send_alert
+    description: "Send trade alerts via Slack or email"
+
+# Schedule — how often the agent runs
+schedule:
+  type: cron
+  expression: "*/5 * * * *"  # Every 5 minutes
+  timezone: UTC
+
+# Tokens to monitor
+parameters:
+  tokens:
+    - symbol: SOL
+      coingecko_id: solana
+      mint: "So11111111111111111111111111111111111111112"
+    - symbol: JUP
+      coingecko_id: jupiter-exchange-solana
+      mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN"
+    - symbol: BONK
+      coingecko_id: bonk
+      mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+
+  # Strategy parameters
+  strategy:
+    type: dip_buy
+    buy_dip_pct: 5            # Buy when price dips 5%
+    profit_target_pct: 10     # Sell at 10% profit
+    stop_loss_pct: 3          # Stop loss at 3%
+    rsi_oversold: 30          # RSI below 30 = oversold
+    rsi_overbought: 70        # RSI above 70 = overbought
+    lookback_periods: 14
+    trade_size_usd: 10        # USD per trade

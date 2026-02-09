@@ -1,0 +1,72 @@
+# TradeClaw Multi-Chain Arbitrage Agent
+# Monitors price differences between Solana and Ethereum
+#
+# Requires:
+#   - OpenClaw gateway running: openclaw gateway
+#   - ANTHROPIC_API_KEY set in .env
+#   - OPENCLAW_GATEWAY_URL set in .env (default: http://localhost:18789)
+
+name: arbitrage_agent
+description: "Cross-chain arbitrage agent — detects and exploits price differences between Solana and Ethereum DEXes"
+version: "1.0.0"
+
+# Agent model configuration — uses Anthropic Claude via OpenClaw gateway
+model:
+  provider: anthropic
+  name: "${OPENCLAW_MODEL:claude-sonnet-4-20250514}"
+  gateway_url: "${OPENCLAW_GATEWAY_URL:http://localhost:18789}"
+  api_key: "${ANTHROPIC_API_KEY}"
+  temperature: 0.05
+  max_tokens: 4096
+
+system_prompt: |
+  You are TradeClaw's cross-chain arbitrage agent. Your role is to:
+  1. Monitor token prices on both Solana (Jupiter) and Ethereum (Uniswap)
+  2. Detect price discrepancies above the profit threshold
+  3. Factor in transaction costs (gas, priority fees, bridge fees)
+  4. Execute simultaneous trades when profitable
+  5. This is an advanced strategy — extra caution required
+
+  RULES:
+  - Minimum spread must exceed total fees + 1% buffer
+  - Always simulate both legs before executing
+  - Never hold cross-chain positions for more than 1 hour
+  - Report all attempts (successful and failed) to dashboard
+
+skills:
+  - name: fetch_token_price
+    module: openclaw.skills.market_data.coingecko
+    function: get_price
+
+  - name: execute_solana_swap
+    module: openclaw.skills.execution.solana_swap
+    function: swap
+
+  - name: execute_eth_swap
+    module: openclaw.skills.execution.ethereum_swap
+    function: swap
+
+  - name: send_notification
+    module: openclaw.skills.notifications.notify
+    function: send_alert
+
+schedule:
+  type: cron
+  expression: "*/2 * * * *"  # Every 2 minutes for arb opportunities
+  timezone: UTC
+
+parameters:
+  # Token pairs to monitor across chains
+  pairs:
+    - token: USDC
+      solana_mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+      ethereum_address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+    - token: WETH/SOL
+      description: "Monitor SOL price vs bridged ETH"
+
+  strategy:
+    type: arbitrage
+    min_spread_pct: 1.5
+    max_position_usd: 100
+    max_hold_minutes: 60
+    include_fees: true

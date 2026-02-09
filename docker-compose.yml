@@ -1,0 +1,93 @@
+version: "3.9"
+
+services:
+  # ── PostgreSQL Database ──
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tradeclaw
+      POSTGRES_PASSWORD: tradeclaw_dev
+      POSTGRES_DB: tradeclaw
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tradeclaw"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Dashboard Backend (Express API) ──
+  backend:
+    build:
+      context: ./dashboard/backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: postgresql://tradeclaw:tradeclaw_dev@postgres:5432/tradeclaw
+      JWT_SECRET: dev_jwt_secret_change_in_production_32chars
+      PORT: 4000
+      CORS_ORIGIN: http://localhost:3000
+      TRADE_MODE: simulation
+      SOLANA_RPC_URL: https://api.devnet.solana.com
+      ETHEREUM_RPC_URL: https://eth-sepolia.g.alchemy.com/v2/demo
+      # OpenClaw gateway — points to host machine if gateway is running locally
+      # Change to http://host.docker.internal:18789 on Docker Desktop (Mac/Win)
+      OPENCLAW_GATEWAY_URL: ${OPENCLAW_GATEWAY_URL:-http://host.docker.internal:18789}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENCLAW_MODEL: ${OPENCLAW_MODEL:-claude-sonnet-4-20250514}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./dashboard/backend/src:/app/src
+
+  # ── Dashboard Frontend (Next.js) ──
+  frontend:
+    build:
+      context: ./dashboard/frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000/api
+      NEXT_PUBLIC_WS_URL: ws://localhost:4000
+    depends_on:
+      - backend
+
+  # ── Trading Engine ──
+  trading-engine:
+    build:
+      context: ./trading-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      TRADE_MODE: simulation
+      SOLANA_RPC_URL: https://api.devnet.solana.com
+      ETHEREUM_RPC_URL: https://eth-sepolia.g.alchemy.com/v2/demo
+      DASHBOARD_API_URL: http://backend:4000/api
+      # OpenClaw gateway
+      OPENCLAW_GATEWAY_URL: ${OPENCLAW_GATEWAY_URL:-http://host.docker.internal:18789}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENCLAW_MODEL: ${OPENCLAW_MODEL:-claude-sonnet-4-20250514}
+      # Pass through wallet keys from host .env (empty by default)
+      SOLANA_PRIVATE_KEY: ${SOLANA_PRIVATE_KEY:-}
+      ETHEREUM_PRIVATE_KEY: ${ETHEREUM_PRIVATE_KEY:-}
+      HELIUS_API_KEY: ${HELIUS_API_KEY:-}
+      ALCHEMY_API_KEY: ${ALCHEMY_API_KEY:-}
+      COINGECKO_API_KEY: ${COINGECKO_API_KEY:-}
+      MAX_TRADE_SIZE_USD: ${MAX_TRADE_SIZE_USD:-50}
+      MAX_DAILY_TRADES: ${MAX_DAILY_TRADES:-10}
+      MAX_SLIPPAGE_BPS: ${MAX_SLIPPAGE_BPS:-100}
+    depends_on:
+      - backend
+    volumes:
+      - ./trading-engine/src:/app/src
+
+volumes:
+  pgdata:
